@@ -38,6 +38,12 @@ flowchart TD
 2. 双击 **`open_search_windows.bat`** 启动本地检索服务并在 Edge / Chrome 中打开；
 3. 如果收到已打包好的纯静态分享包（`Library_*.zip`），**完整解压后直接双击 `index.html`** 即可零依赖使用（无需安装 Python）。
 
+### 分享给他人（极简离线包：文献库 + 网页检索 + 一键更新）
+使用 `python3 modules/offline_library/library_manager.py publish --force` 生成的 `Library_日期_时间.zip` 仅包含收件人需要的极简结构，不含任何个人配置、数据库或后台脚本：
+- `index.html` + `fulltext4.js` + `fulltext_delta.js` + `PDF/`（解压后直接双击 `index.html` 零依赖全文检索与看 PDF）
+- `待入库PDF/` + `一键更新文献库_Windows.bat` / `一键更新文献库_Mac.command` + `一键更新文献库.py`（对方后续只需把新 PDF 丢进 `待入库PDF/` 再双击即可自动补全元数据并更新网页）
+- `使用说明.txt`
+
 ---
 
 ## 目录结构

@@ -56,8 +56,21 @@ ACTIVE_RAG = resolve_path(PATHS.get("rag_active_library_json"))
 CACHE_DIR = WORK_DIR / ".cache"
 LOCK_FILE = WORK_DIR / ".lock"
 OVERRIDES_FILE = WORK_DIR / "overrides.json"
+SHARE_UPDATER_PY = Path(__file__).resolve().parent / "share_updater.py"
 SHA_RE = re.compile(r"^[a-f0-9]{64}$")
 NODE_BIN = shutil.which("node")
+
+SHARE_BAT = '@echo off\r\nchcp 65001 >nul\r\ncd /d "%~dp0"\r\npython 一键更新文献库.py\r\npause\r\n'
+SHARE_COMMAND = '#!/bin/zsh\nset -e\nexport PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"\nDIR="$(cd "$(dirname "$0")" && pwd)"\ncd "$DIR"\npython3 "$DIR/一键更新文献库.py"\n'
+SHARE_USAGE_TXT = (
+    '离线文献库 · 使用与一键更新说明\n'
+    '====================================\n\n'
+    '【1. 浏览与检索文献（Windows / macOS 均无需安装任何软件）】\n'
+    '  - 完整解压压缩包后双击 index.html 即可全文检索、查摘要、复制 BibTeX 并点击打开 PDF。\n\n'
+    '【2. 后续自行新增论文（一键更新）】\n'
+    '  - 把新 PDF 放进「待入库PDF」文件夹。\n'
+    '  - Windows 双击「一键更新文献库_Windows.bat」；macOS 双击「一键更新文献库_Mac.command」。\n'
+)
 
 
 def read_json(p: Path):
@@ -518,12 +531,81 @@ def serve(*, port: int | None = None, open_browser: bool = True) -> None:
         httpd.server_close()
 
 
+def _write_share_extras(out: zipfile.ZipFile) -> set[str]:
+    names: set[str] = set()
+    if SHARE_UPDATER_PY.exists():
+        out.writestr("一键更新文献库.py", SHARE_UPDATER_PY.read_text(encoding="utf-8"), compress_type=zipfile.ZIP_DEFLATED)
+        names.add("一键更新文献库.py")
+    out.writestr("一键更新文献库_Windows.bat", SHARE_BAT, compress_type=zipfile.ZIP_DEFLATED)
+    names.add("一键更新文献库_Windows.bat")
+    ci = zipfile.ZipInfo("一键更新文献库_Mac.command")
+    ci.compress_type = zipfile.ZIP_DEFLATED
+    ci.external_attr = 0o100755 << 16
+    out.writestr(ci, SHARE_COMMAND.encode("utf-8"))
+    names.add("一键更新文献库_Mac.command")
+    out.writestr("使用说明.txt", SHARE_USAGE_TXT, compress_type=zipfile.ZIP_DEFLATED)
+    names.add("使用说明.txt")
+    out.writestr("待入库PDF/把新PDF放这里再双击一键更新.txt", "将新的 PDF 拖到此文件夹，然后返回上一级双击「一键更新文献库」。\n", compress_type=zipfile.ZIP_DEFLATED)
+    names.add("待入库PDF/把新PDF放这里再双击一键更新.txt")
+    return names
+
+
+def publish_share(*, patch_only: bool = False, force: bool = False) -> None:
+    """Build a clean recipient share ZIP containing ONLY: PDF library + web search + one-click updater."""
+    with update_lock():
+        items = load_accepted_items()
+        if not items and not force:
+            print("无已批准新增记录（如需刷新分享包界面可加 --force）")
+            return
+        rows = [normalize_row_for_ui(r, added=False) for r in apply_overrides(load_base_rows())]
+        delta_entries: list[tuple[str, list[str]]] = []
+        for n, h, r in items:
+            d = WORK_DIR / "drafts" / h
+            rows.append(normalize_row_for_ui(r, added=True))
+            delta_entries.append((str(n), read_json(d / "pages.json")))
+        delta_js = render_fulltext_delta_js(delta_entries)
+        html = render_html(rows)
+        _node_check_js(delta_js, "fulltext_delta.js")
+        m = re.search(r"<script>\n?(.*?)\n?</script>", html, flags=re.S)
+        if m:
+            _node_check_js(m.group(1), "index.html")
+
+        stamp = time.strftime("%Y%m%d_%H%M%S")
+        target = OUT_DIR / f"{'Library_patch_' if patch_only else 'Library_'}{stamp}.zip"
+        tmp = target.with_suffix(".partial")
+        try:
+            with zipfile.ZipFile(tmp, "x") as out:
+                if not patch_only and BASE_ZIP.exists():
+                    with zipfile.ZipFile(BASE_ZIP) as src:
+                        for info in src.infolist():
+                            if info.filename.startswith("PDF/") or info.filename == "fulltext4.js":
+                                dst_info = zipfile.ZipInfo(info.filename, info.date_time)
+                                dst_info.compress_type = info.compress_type
+                                dst_info.external_attr = info.external_attr
+                                dst_info.flag_bits = info.flag_bits & ~0x08
+                                with src.open(info, "r") as a, out.open(dst_info, "w") as b:
+                                    while blk := a.read(4194304):
+                                        b.write(blk)
+                for n, h, r in items:
+                    out.write(WORK_DIR / "drafts" / h / "paper.pdf", r["p"][0][0], compress_type=zipfile.ZIP_STORED)
+                out.writestr("fulltext_delta.js", delta_js, compress_type=zipfile.ZIP_DEFLATED)
+                out.writestr("index.html", html, compress_type=zipfile.ZIP_DEFLATED)
+                _write_share_extras(out)
+            tmp.rename(target)
+        except Exception:
+            tmp.unlink(missing_ok=True)
+            raise
+        report({"mode": "publish_patch" if patch_only else "publish_full", "zip": str(target), "total_papers": len(rows), "bundled_one_click_updater": True})
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Portable Offline Literature Library Manager")
-    ap.add_argument("action", choices=["status", "scan", "prepare", "publish-local", "serve"])
+    ap.add_argument("action", choices=["status", "scan", "prepare", "publish-local", "publish", "serve"])
     ap.add_argument("sha", nargs="?")
     ap.add_argument("--port", type=int, default=None)
     ap.add_argument("--no-open", action="store_true")
+    ap.add_argument("--patch-only", action="store_true")
+    ap.add_argument("--force", action="store_true")
     a = ap.parse_args()
     if a.action == "status":
         report({
@@ -539,6 +621,8 @@ def main() -> None:
         prepare(a.sha or "")
     elif a.action == "publish-local":
         publish_local()
+    elif a.action == "publish":
+        publish_share(patch_only=a.patch_only, force=a.force)
     elif a.action == "serve":
         serve(port=a.port, open_browser=not a.no_open)
 
