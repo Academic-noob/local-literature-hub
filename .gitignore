@@ -1,0 +1,41 @@
+# Local configs & runtime states (NEVER commit personal data)
+config.local.json
+*.local.json
+*state*.json
+pending_*.json
+sha_cache.json
+rollback.json
+dedup.json
+meta.json
+metadata.json
+scan_result.json
+report_*.md
+
+# Literature data, indexes, archives, databases
+*.pdf
+*.PDF
+*.zip
+*.partial
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+zbackup_*
+fulltext*.js
+abstracts_*.js
+本机文献检索*.html
+Library_*.zip
+outputs/
+drafts/
+accepted/
+staging/
+downloads/
+logs/
+.cache/
+.lock
+
+# Python & OS artifacts
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+*.bak*

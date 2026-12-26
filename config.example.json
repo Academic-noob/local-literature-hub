@@ -1,0 +1,54 @@
+{
+  "paths": {
+    "pdf_library_root": "~/Documents/PDF_Library",
+    "inbox_dir": "~/Documents/PDF_Library/inbox",
+    "zotero_db": "~/Zotero/zotero.sqlite",
+    "zotero_storage": "~/Zotero/storage",
+    "daily_literature_dir": "~/Desktop/DailyLiterature",
+    "downloads_dir": "~/Downloads",
+    "offline_library_outputs": "~/Documents/PDF_Library/OfflineLibrary",
+    "rag_active_library_json": "",
+    "external_backup_root": ""
+  },
+  "schedule": {
+    "daily_import_hour": 2,
+    "daily_import_minute": 30,
+    "offline_sync_hour": 3,
+    "offline_sync_minute": 15,
+    "mail_watch_interval_minutes": 20
+  },
+  "web_server": {
+    "host": "127.0.0.1",
+    "port": 8765
+  },
+  "mail_watch": {
+    "enabled": false,
+    "macos_mail_version": "V10",
+    "account_guid": "",
+    "mailbox_name": "INBOX",
+    "window_hours": 48,
+    "ablesci_download_only": true
+  },
+  "zotero_import": {
+    "collection_id": 1,
+    "keep_backups": 5
+  },
+  "ignore_patterns": {
+    "filename_globs": [
+      "*_publication.pdf",
+      "*_heatmap.pdf",
+      "Fig*.pdf",
+      "fig_*.pdf",
+      "manuscript*.pdf",
+      "SI.pdf",
+      "SI_*.pdf"
+    ],
+    "path_substrings": [
+      "/.venv/",
+      "/paper_figures/",
+      "/figures_ignored/",
+      "/corrupt/",
+      "/_archive_legacy/"
+    ]
+  }
+}
